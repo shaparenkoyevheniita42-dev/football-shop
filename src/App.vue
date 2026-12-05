@@ -2,6 +2,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import ProductCard from './components/ProductCard.vue'
 import CartItem from './components/CartItem.vue'
+import { API_URL } from './config.js'
 
 const CART_KEY = 'football-shop-cart'
 const PROMO_KEY = 'football-shop-promo'
@@ -11,6 +12,7 @@ const PROMOS = { GOAL10: 0.1, TEAM20: 0.2 }
 const products = ref([])
 const loading = ref(true)
 const loadError = ref('')
+const source = ref('')
 
 const category = ref('Усі')
 const query = ref('')
@@ -30,12 +32,22 @@ const promoInput = ref('')
 const promoCode = ref(readStorage(PROMO_KEY, ''))
 const promoMessage = ref('')
 
-// ---------- завантаження каталогу через fetch ----------
+// ---------- завантаження каталогу: спочатку API, потім запасний файл ----------
+async function fetchJson(url) {
+  const res = await fetch(url)
+  if (!res.ok) throw new Error(`HTTP ${res.status}`)
+  return res.json()
+}
+
 onMounted(async () => {
   try {
-    const res = await fetch(`${import.meta.env.BASE_URL}products.json`)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    products.value = await res.json()
+    try {
+      products.value = await fetchJson(API_URL)
+      source.value = 'PHP API (SQLite)'
+    } catch {
+      products.value = await fetchJson(`${import.meta.env.BASE_URL}products.json`)
+      source.value = 'локальний файл (API недоступне)'
+    }
   } catch (e) {
     loadError.value = 'Не вдалося завантажити каталог. Спробуйте оновити сторінку.'
   } finally {
@@ -131,7 +143,7 @@ watch(promoCode, val => localStorage.setItem(PROMO_KEY, JSON.stringify(val)))
   </header>
 
   <main id="top">
-     <section class="hero">
+    <section class="hero">
       <h1>Футбольна екіпіровка для барської команди</h1>
       <p>Обирайте форму, м'ячі та бутси і збирайте кошик за хвилину.</p>
     </section>
@@ -228,5 +240,6 @@ watch(promoCode, val => localStorage.setItem(PROMO_KEY, JSON.stringify(val)))
 
   <footer class="footer">
     <p>&copy; 2026 Футбольна крамниця. Комп'ютерний практикум № 2, Vue.js.</p>
+    <p class="muted small">Джерело даних: {{ source }}</p>
   </footer>
 </template>
