@@ -1,26 +1,36 @@
 <?php
-function db(): PDO {
-    $dir = __DIR__ . '/data';
-    $pdo = new PDO('sqlite:' . $dir . '/shop.sqlite');
-    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-    $pdo->setAttribute(PDO::ATTR_DEFAULT_FETCH_MODE, PDO::FETCH_ASSOC);
+require __DIR__ . '/db.php';
 
-    $pdo->exec('CREATE TABLE IF NOT EXISTS products (
-        id INTEGER PRIMARY KEY,
-        name TEXT NOT NULL,
-        category TEXT NOT NULL,
-        price INTEGER NOT NULL,
-        image TEXT NOT NULL
-    )');
+header('Content-Type: application/json; charset=utf-8');
+header('Access-Control-Allow-Origin: *');
 
-    $count = (int)$pdo->query('SELECT COUNT(*) FROM products')->fetchColumn();
-    if ($count === 0) {
-        $items = json_decode(file_get_contents($dir . '/products.json'), true);
-        $stmt = $pdo->prepare('INSERT INTO products (id, name, category, price, image)
-                               VALUES (?, ?, ?, ?, ?)');
-        foreach ($items as $p) {
-            $stmt->execute([$p['id'], $p['name'], $p['category'], $p['price'], $p['image']]);
+function clean(array $r): array {
+    return [
+        'id'       => (int)$r['id'],
+        'name'     => $r['name'],
+        'price'    => (int)$r['price'],
+        'category' => $r['category'],
+        'image'    => $r['image'],
+    ];
+}
+
+try {
+    $pdo = db();
+    if (isset($_GET['id'])) {
+        $stmt = $pdo->prepare('SELECT * FROM products WHERE id = ?');
+        $stmt->execute([(int)$_GET['id']]);
+        $row = $stmt->fetch();
+        if (!$row) {
+            http_response_code(404);
+            echo json_encode(['error' => 'Not found']);
+            exit;
         }
+        echo json_encode(clean($row), JSON_UNESCAPED_UNICODE);
+    } else {
+        $rows = $pdo->query('SELECT * FROM products ORDER BY id')->fetchAll();
+        echo json_encode(array_map('clean', $rows), JSON_UNESCAPED_UNICODE);
     }
-    return $pdo;
+} catch (Throwable $e) {
+    http_response_code(500);
+    echo json_encode(['error' => 'Server error']);
 }
