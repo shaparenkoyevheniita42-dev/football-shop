@@ -5,7 +5,7 @@
 
 **Тема:** інтернет-магазин футбольної екіпіровки (продовження сайту «Мій футбол» з КП № 1).
 
-**Демо:** https://shaparenkoyevheniita42-dev.github.io/football-shop/
+**Демо фронтенду:** https://shaparenkoyevheniita42-dev.github.io/football-shop/
 
 ![Скриншот](screenshot.png)
 
@@ -42,9 +42,13 @@ npm run dev
 
 **Структура бекенду (`backend/`):**
 
-- `db.php` — підключення до SQLite, створення таблиці `products` і заповнення її з `data/products.json` при першому запуску;
+- `db.php` — лише підключення до бази SQLite через PDO;
+- `migrate.php` — виконує SQL-файли з `migrations/` і записує виконані міграції в таблицю `migrations` (повторно їх не виконує);
+- `migrations/001_create_products.sql` — міграція: створення таблиці `products`;
+- `seed.php` — одноразове наповнення таблиці `products` з `data/products.json` (якщо таблиця не порожня, нічого не робить);
 - `products.php` — API, що віддає каталог у JSON;
-- `data/products.json` — початкові дані (10 товарів).
+- `data/products.json` — початкові дані (10 товарів);
+- `data/shop.sqlite` — файл бази, створюється міграцією (у репозиторії його немає).
 
 **Ендпоїнти:**
 
@@ -57,12 +61,16 @@ npm run dev
 {"id":1,"name":"Футболка Динамо Київ","price":1350,"category":"Одяг","image":"img/jersey-home.svg"}
 ```
 
-**Запуск бекенду** (потрібен PHP 8 з розширенням SQLite):
+**Запуск бекенду** (потрібен PHP 8 з розширенням `pdo_sqlite`):
 
 ```bash
+php backend/migrate.php   # створити таблиці
+php backend/seed.php      # наповнити даними
 php -S 0.0.0.0:8000 -t backend
 ```
 
-Бекенд запускається в GitHub Codespaces (порт 8000 має бути Public). Адреса API вказується у `src/config.js`.
+Таблиця створюється й наповнюється один раз, на кожен запит `products.php` лише читає дані.
 
-**Фронтенд:** `src/App.vue` спочатку звертається до API, а якщо воно недоступне, бере дані з `public/products.json`. Джерело даних показується в підвалі сайту.
+**Де запускався бекенд:** GitHub Pages не виконує PHP, тому сайт опубліковано там як фронтенд, а PHP-бекенд запускається в GitHub Codespaces (порт 8000 має бути Public). Адреса API вказується у `src/config.js`. Для локальної перевірки запустіть команди вище й укажіть у `src/config.js` адресу `http://localhost:8000/products.php`.
+
+**Фронтенд:** `src/App.vue` спочатку звертається до API, а якщо воно недоступне, бере дані з `public/products.json`. Джерело даних показується в підвалі сторінки.
